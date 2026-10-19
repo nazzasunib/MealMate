@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { hasStoredRefreshToken, isTransientAuthError, restoreSession } from "@/lib/sessionRecover";
 import { useRouter } from "next/navigation";
 import { getSupabase, isConfigured, siteOrigin } from "@/lib/supabase";
 import { friendlyError } from "@/lib/errors";
@@ -101,15 +102,11 @@ export default function AppHost() {
 
     (async () => {
       try {
-        let session: Session | null = null;
-        let sessionErr: unknown = null;
-        try {
-          const res = await sb.auth.getSession();
-          session = res.data.session;
-          sessionErr = res.error;
-        } catch (e) {
-          sessionErr = e;
-        }
+        // Retries a few times when the only problem is a slow / missing connection,
+        // so a weak signal never looks like being logged out.
+        const restored = await restoreSession(sb);
+        const session: Session | null = restored.session;
+        const sessionErr: unknown = restored.error;
         let user: User | null = session ? session.user : null;
         let offlineBoot = false;
         if (!user) {
@@ -121,6 +118,13 @@ export default function AppHost() {
           }
         }
         if (!user) {
+          // The login is still saved on this device and the server just couldn't be
+          // reached: stay signed in and let the person retry (don't send them to /login).
+          if (hasStoredRefreshToken() && isTransientAuthError(sessionErr)) {
+            setError("We couldn't reach the server to check your login. Your login is still saved — check your internet and tap Try again.");
+            setPhase("error");
+            return;
+          }
           router.replace("/login");
           return;
         }
@@ -218,7 +222,7 @@ export default function AppHost() {
               if (tok) { await sb.rpc("delete_push_token", { p_token: tok }); localStorage.removeItem("mm-push-token"); }
             } catch {}
             clearAllCaches();
-            await sb.auth.signOut();
+            await sb.auth.signOut({ scope: "local" });
             window.location.replace("/login");
           },
           updateProfile: async ({ name, avatarUrl }: { name: string; avatarUrl: string | null }) => {
@@ -617,7 +621,7 @@ export default function AppHost() {
               className="mm-btn mm-btn--ghost mm-btn--block"
               onClick={async () => {
                 clearAllCaches();
-                await getSupabase().auth.signOut();
+                await getSupabase().auth.signOut({ scope: "local" });
                 window.location.replace("/login");
               }}
             >
@@ -639,7 +643,7 @@ export default function AppHost() {
               className="mm-btn mm-btn--ghost mm-btn--block"
               onClick={async () => {
                 clearAllCaches();
-                await getSupabase().auth.signOut();
+                await getSupabase().auth.signOut({ scope: "local" });
                 window.location.replace("/login");
               }}
             >

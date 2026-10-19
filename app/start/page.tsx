@@ -33,7 +33,7 @@ function StartInner() {
       footer={
         <p className="mm-auth-foot-text">
           Signed in as {session.user?.email} ·{" "}
-          <button className="mm-link" onClick={async () => { await getSupabase().auth.signOut(); router.replace("/login"); }}>Sign out</button>
+          <button className="mm-link" onClick={async () => { await getSupabase().auth.signOut({ scope: "local" }); router.replace("/login"); }}>Sign out</button>
         </p>
       }
     >

@@ -207,7 +207,7 @@ export default function JoinFlow({ initialCode = "" }: { initialCode?: string })
           {!existingGroup && (
             <Button onClick={joinAsCurrentUser} loading={loading} block>{loading ? "Joining…" : "Join MealMate"}</Button>
           )}
-          <button type="button" className="mm-btn mm-btn--ghost mm-btn--block" onClick={async () => { await getSupabase().auth.signOut(); }}>
+          <button type="button" className="mm-btn mm-btn--ghost mm-btn--block" onClick={async () => { await getSupabase().auth.signOut({ scope: "local" }); }}>
             <span className="mm-btn-label">Use a different account</span>
           </button>
         </div>
