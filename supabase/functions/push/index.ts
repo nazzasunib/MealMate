@@ -144,7 +144,12 @@ Deno.serve(async (req) => {
       const ids = new Set(shoppers.map((x) => x.user_id));
       members = members.filter((m) => ids.has(m.user_id));
     }
-    const users = members.map((m) => m.user_id).filter((u) => u && u !== String(row.actor_id));
+    // people who were made Inactive on the Members page get no phone notifications
+    const inactive = await sql<{ user_id: string }[]>`
+      select user_id::text from public.members
+       where group_id = ${row.group_id} and status = 'INACTIVE' and user_id is not null`;
+    const inactiveIds = new Set(inactive.map((x) => x.user_id));
+    const users = members.map((m) => m.user_id).filter((u) => u && u !== String(row.actor_id) && !inactiveIds.has(u));
     if (!users.length) return new Response("nobody to tell", { status: 200 });
 
     const tokens = await sql<{ token: string }[]>`
